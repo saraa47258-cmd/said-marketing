@@ -1,0 +1,85 @@
+version: "3.9"
+
+# ══════════════════════════════════════════════
+#  Said Marketing — Docker Compose
+#  Next.js  +  MySQL 8  +  phpMyAdmin
+# ══════════════════════════════════════════════
+
+services:
+  # ─── Next.js App ────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_ADMIN_USER: ${NEXT_PUBLIC_ADMIN_USER:-admin}
+        NEXT_PUBLIC_ADMIN_PASS: ${NEXT_PUBLIC_ADMIN_PASS:-Said@2026}
+    container_name: said-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_ADMIN_USER=${NEXT_PUBLIC_ADMIN_USER:-admin}
+      - NEXT_PUBLIC_ADMIN_PASS=${NEXT_PUBLIC_ADMIN_PASS:-Said@2026}
+      - DATABASE_HOST=mysql
+      - DATABASE_PORT=3306
+      - DATABASE_USER=${MYSQL_USER:-said_user}
+      - DATABASE_PASSWORD=${MYSQL_PASSWORD:-Said@db2026}
+      - DATABASE_NAME=${MYSQL_DATABASE:-said_marketing}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - said-network
+
+  # ─── MySQL 8 ────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: said-mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-SaidRoot@2026}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-said_marketing}
+      MYSQL_USER: ${MYSQL_USER:-said_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Said@db2026}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-SaidRoot@2026}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - said-network
+
+  # ─── phpMyAdmin (واجهة رسومية لقاعدة البيانات) ─
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    container_name: said-phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: ${MYSQL_USER:-said_user}
+      PMA_PASSWORD: ${MYSQL_PASSWORD:-Said@db2026}
+      UPLOAD_LIMIT: 64M
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - said-network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  said-network:
+    driver: bridge
